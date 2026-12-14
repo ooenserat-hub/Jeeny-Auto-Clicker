@@ -152,8 +152,7 @@ class JeenyAccessibilityService : AccessibilityService(),
                         .putLong("last_accepted_timestamp", ts)
                         .apply()
                     // Queue for Flutter to upload to Supabase's
-                    // accepted_orders_log table (drained on the next
-                    // Dashboard refresh tick).
+                    // accepted_orders_log table on the next Dashboard refresh tick.
                     queuePendingOrder(fare, time, screenText.take(500), ts)
                     logI("CLICKED ACCEPT")
                 } else {
@@ -916,7 +915,7 @@ class JeenyAccessibilityService : AccessibilityService(),
     }
 
     // =================================================================
-    // Pending orders queue (for Dart to drain into Supabase)
+    // Pending orders queue (for Dart to upload and acknowledge)
     // =================================================================
 
     private fun queuePendingOrder(
@@ -926,26 +925,29 @@ class JeenyAccessibilityService : AccessibilityService(),
         tsMs: Long
     ) {
         try {
-            val current = prefs.getString("pending_orders", "[]") ?: "[]"
-            val list = org.json.JSONArray(current)
-            val entry = org.json.JSONObject().apply {
-                put("fare", fare)
-                put("pickup_mins", pickupMins)
-                put("raw_text", rawText)
-                put("ts", tsMs)
-            }
-            list.put(entry)
-
-            // Cap at 200 so prefs don't bloat if the Dashboard never opens.
-            val out = if (list.length() > 200) {
-                val trimmed = org.json.JSONArray()
-                for (i in list.length() - 200 until list.length()) {
-                    trimmed.put(list.getJSONObject(i))
+            synchronized(pendingOrdersLock) {
+                val current = prefs.getString("pending_orders", "[]") ?: "[]"
+                val list = org.json.JSONArray(current)
+                val entry = org.json.JSONObject().apply {
+                    put("id", java.util.UUID.randomUUID().toString())
+                    put("fare", fare)
+                    put("pickup_mins", pickupMins)
+                    put("raw_text", rawText)
+                    put("ts", tsMs)
                 }
-                trimmed
-            } else list
+                list.put(entry)
 
-            prefs.edit().putString("pending_orders", out.toString()).apply()
+                // Cap at 200 so prefs don't bloat if the Dashboard never opens.
+                val out = if (list.length() > 200) {
+                    val trimmed = org.json.JSONArray()
+                    for (i in list.length() - 200 until list.length()) {
+                        trimmed.put(list.getJSONObject(i))
+                    }
+                    trimmed
+                } else list
+
+                prefs.edit().putString("pending_orders", out.toString()).apply()
+            }
         } catch (e: Exception) {
             logW("queuePendingOrder failed: ${e.message}")
         }
@@ -978,6 +980,44 @@ class JeenyAccessibilityService : AccessibilityService(),
          *  screenshot and send us what happened, without needing ADB. */
         private val logBuffer = java.util.ArrayDeque<String>()
         private const val LOG_BUFFER_MAX = 400
+        private val pendingOrdersLock = Any()
+
+        fun getPendingOrders(context: Context): String = synchronized(pendingOrdersLock) {
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString("pending_orders", "[]") ?: "[]"
+        }
+
+        fun acknowledgePendingOrder(context: Context, orderId: String): Boolean =
+            synchronized(pendingOrdersLock) {
+                try {
+                    val prefs = context.applicationContext
+                        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    val current = prefs.getString("pending_orders", "[]") ?: "[]"
+                    val pending = org.json.JSONArray(current)
+                    val remaining = org.json.JSONArray()
+                    var found = false
+
+                    for (index in 0 until pending.length()) {
+                        val order = pending.optJSONObject(index) ?: continue
+                        val pendingOrderId = order.optString("id").ifEmpty {
+                            order.optLong("ts", Long.MIN_VALUE).toString()
+                        }
+                        if (pendingOrderId == orderId) {
+                            found = true
+                        } else {
+                            remaining.put(order)
+                        }
+                    }
+
+                    !found || prefs.edit()
+                        .putString("pending_orders", remaining.toString())
+                        .commit()
+                } catch (e: Exception) {
+                    logAndBuffer('E', "acknowledgePendingOrder failed: ${e.message}")
+                    false
+                }
+            }
 
         fun logAndBuffer(level: Char, msg: String) {
             val stamp = java.text.SimpleDateFormat(

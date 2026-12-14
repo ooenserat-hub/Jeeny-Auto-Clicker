@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/services/native_bridge.dart';
@@ -37,6 +37,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   Map<String, dynamic>? _lastAcceptedOrder;
   Map<String, dynamic>? _profile;
   Timer? _syncTimer;
+  bool _isSyncingPendingOrders = false;
 
   @override
   void initState() {
@@ -61,7 +62,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Future<void> _initDashboardState() async {
-    // Restore last saved criteria BEFORE any sync — otherwise
+    // Restore last saved criteria BEFORE any sync â€” otherwise
     // _syncCriteriaToNative would overwrite the persisted values with
     // the Dart defaults on every cold start.
     final saved = await NativeBridge.getSavedCriteria();
@@ -71,16 +72,15 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     _profile = await SupabaseService.getDriverProfile();
     await _refreshRuntime();
-    // Now sync — writes the RESTORED values back (no-op change).
+    // Now sync â€” writes the RESTORED values back (no-op change).
     await _syncCriteriaToNative();
     if (mounted) setState(() {});
   }
 
   Future<void> _refreshRuntime() async {
-    // Drain any orders the native service accepted while we weren't
-    // looking and push them to Supabase so Order History reflects them.
-    // Runs in parallel with the status polls — we don't block on it.
-    unawaited(_drainAndUploadPendingOrders());
+    // Sync accepted orders retained by the native service so Order History
+    // reflects them. Runs in parallel with the status polls.
+    unawaited(_syncPendingOrders());
 
     final results = await Future.wait([
       NativeBridge.isAccessibilityServiceEnabled(),
@@ -126,24 +126,40 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
   }
 
-  Future<void> _drainAndUploadPendingOrders() async {
-    final pending = await NativeBridge.drainPendingOrders();
-    if (pending.isEmpty) return;
-    for (final p in pending) {
-      final fare = (p['fare'] as num?)?.toDouble() ?? 0;
-      final pickup = (p['pickup_mins'] as num?)?.toInt() ?? 0;
-      final raw = (p['raw_text'] as String?) ?? '';
-      try {
-        await SupabaseService.logAcceptedOrder(
-          fareAmount: fare,
-          pickupMins: pickup,
-          rawText: raw,
-        );
-      } catch (_) {
-        // Swallow — next tick will retry with fresh queue entries
-        // (best-effort; we deliberately don't re-queue on failure
-        // to avoid runaway duplicates on repeated errors).
+  Future<void> _syncPendingOrders() async {
+    if (!SupabaseService.isConfigured || _isSyncingPendingOrders) return;
+    _isSyncingPendingOrders = true;
+    try {
+      final pending = await NativeBridge.getPendingOrders();
+      for (final order in pending) {
+        final timestamp = (order['ts'] as num?)?.toInt();
+        if (timestamp == null) {
+          debugPrint('Pending accepted order has no valid timestamp; it was retained.');
+          continue;
+        }
+        final clientOrderId = order['id'] as String? ?? timestamp.toString();
+        try {
+          await SupabaseService.logAcceptedOrder(
+            clientOrderId: clientOrderId,
+            fareAmount: (order['fare'] as num).toDouble(),
+            pickupMins: (order['pickup_mins'] as num).toInt(),
+            rawText: order['raw_text'] as String,
+          );
+          final acknowledged =
+              await NativeBridge.acknowledgePendingOrder(clientOrderId);
+          if (!acknowledged) {
+            debugPrint(
+              'Uploaded accepted order $clientOrderId but could not acknowledge it locally.',
+            );
+          }
+        } catch (error) {
+          debugPrint('Failed to sync accepted order $clientOrderId: $error');
+        }
       }
+    } catch (error) {
+      debugPrint('Failed to read pending accepted orders: $error');
+    } finally {
+      _isSyncingPendingOrders = false;
     }
   }
 

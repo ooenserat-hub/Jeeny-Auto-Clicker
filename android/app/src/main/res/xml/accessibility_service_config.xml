@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Matches SmartCaptain's exact accessibility service config:
-      - packageNames filters at the system level to Jeeny driver app only.
-        Android drops events from other packages before they reach us,
-        which is essential for reliably catching short-lived popups.
+    Matches SmartCaptain's accessibility service config:
+      - packageNames filters at the system level to the Jeeny driver app and
+        Chrome (used for the HTML test mock). Android drops events from other
+        packages before they reach us, helping catch short-lived popups.
       - accessibilityFlags = flagDefault | flagReportViewIds | flagRetrieveInteractiveWindows
         (matches SmartCaptain's 0x51 = 81 exactly)
       - flagIncludeNotImportantViews added as insurance against apps that

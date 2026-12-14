@@ -39,6 +39,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get registerSubtitle => 'سجّل بياناتك لضبط معايير القبول التلقائي';
 
   @override
+  String get registrationEmailConfirmationRequired =>
+      'تم إنشاء الحساب. تحقق من بريدك الإلكتروني وأكّد عنوانك قبل تسجيل الدخول.';
+
+  @override
   String get dontHaveAccount => 'ليس لديك حساب؟ ';
 
   @override
@@ -358,6 +362,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get extendDays => 'تمديد بأيام';
+
+  @override
+  String get subscriptionDaysRangeError => 'أدخل عددًا صحيحًا من 1 إلى 3650.';
 
   @override
   String get deactivate => 'إلغاء التفعيل';

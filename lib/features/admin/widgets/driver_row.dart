@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -171,6 +171,6 @@ class DriverRow extends StatelessWidget {
   }
 
   String _expiryLabel(String status, DateTime expiresAt) {
-    return status == 'trial' ? '⏱' : '📅';
+    return status == 'trial' ? 'âڈ±' : 'ًں“…';
   }
 }

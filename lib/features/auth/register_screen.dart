@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/services/localization_service.dart';
@@ -23,18 +23,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   bool _isLoading = false;
   String? _errorMessage;
+  String? _successMessage;
 
   Future<void> _handleRegister() async {
     final l10n = AppLocalizations.of(context);
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _successMessage = null;
     });
 
     try {
-      await SupabaseService.signUp(
+      final hasSession = await SupabaseService.signUp(
         email: _emailController.text.trim(),
-        password: _passwordController.text.trim(),
+        password: _passwordController.text,
         fullName: _nameController.text.trim(),
         phone: _phoneController.text.trim(),
         preferredLanguage:
@@ -42,8 +44,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
 
       if (!mounted) return;
+      if (!hasSession) {
+        setState(() {
+          _successMessage = l10n.registrationEmailConfirmationRequired;
+        });
+        return;
+      }
 
-      // Fresh signup lands directly into a 48h trial. Route straight to Dashboard.
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const DashboardScreen()),
       );
@@ -56,6 +63,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _phoneController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
   @override
@@ -92,6 +108,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     color: AppColors.textSecondary, fontSize: 14),
               ),
               const SizedBox(height: 28),
+              if (_successMessage != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryNeon.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.primaryNeon),
+                  ),
+                  child: Text(
+                    _successMessage!,
+                    style: const TextStyle(
+                        color: AppColors.primaryNeon, fontSize: 13),
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ],
               if (_errorMessage != null) ...[
                 Container(
                   padding: const EdgeInsets.all(12),

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/app_colors.dart';
@@ -24,6 +24,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   List<Map<String, dynamic>> _drivers = const [];
   Map<String, dynamic>? _adminSettings;
   bool _loading = true;
+  String? _loadError;
   String _search = '';
 
   final _whatsappCtrl = TextEditingController();
@@ -45,21 +46,32 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   }
 
   Future<void> _refresh() async {
-    setState(() => _loading = true);
-    final results = await Future.wait([
-      SupabaseService.listAllDrivers(),
-      SupabaseService.getAdminSettings(),
-    ]);
-    if (!mounted) return;
     setState(() {
-      _drivers = results[0] as List<Map<String, dynamic>>;
-      _adminSettings = results[1] as Map<String, dynamic>?;
-      _whatsappCtrl.text =
-          (_adminSettings?['admin_whatsapp_number'] as String?) ?? '';
-      _displayNameCtrl.text =
-          (_adminSettings?['admin_display_name'] as String?) ?? '';
-      _loading = false;
+      _loading = true;
+      _loadError = null;
     });
+    try {
+      final results = await Future.wait([
+        SupabaseService.listAllDrivers(),
+        SupabaseService.getAdminSettings(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _drivers = List<Map<String, dynamic>>.from(results[0] as List);
+        _adminSettings = results[1] as Map<String, dynamic>?;
+        _whatsappCtrl.text =
+            (_adminSettings?['admin_whatsapp_number'] as String?) ?? '';
+        _displayNameCtrl.text =
+            (_adminSettings?['admin_display_name'] as String?) ?? '';
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = error.toString();
+        _loading = false;
+      });
+    }
   }
 
   @override
@@ -79,7 +91,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                 color: AppColors.textSecondary, size: 20),
             onPressed: _refresh,
           ),
-          // Switch to the regular driver dashboard — admins can use
+          // Switch to the regular driver dashboard â€” admins can use
           // auto-accept themselves too.
           IconButton(
             tooltip: l10n.switchToDriverView,
@@ -122,7 +134,28 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           ? const Center(
               child:
                   CircularProgressIndicator(color: AppColors.primaryNeon))
-          : TabBarView(
+          : _loadError != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _loadError!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: AppColors.warningRed),
+                        ),
+                        const SizedBox(height: 12),
+                        TextButton(
+                          onPressed: _refresh,
+                          child: Text(l10n.refreshStatus),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : TabBarView(
               controller: _tabs,
               children: [
                 _driversTab(l10n),
@@ -214,33 +247,53 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   Future<void> _promptExtend(
       Map<String, dynamic> driver, AppLocalizations l10n) async {
     final ctrl = TextEditingController(text: '30');
-    final result = await showDialog<int>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: Text(l10n.extendDays,
-            style: const TextStyle(color: AppColors.textPrimary)),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.number,
-          style: const TextStyle(color: AppColors.textPrimary),
-          decoration: const InputDecoration(
-            hintText: '30',
-            hintStyle: TextStyle(color: AppColors.textMuted),
+    final formKey = GlobalKey<FormState>();
+    int? result;
+    try {
+      result = await showDialog<int>(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: AppColors.surface,
+          title: Text(l10n.extendDays,
+              style: const TextStyle(color: AppColors.textPrimary)),
+          content: Form(
+            key: formKey,
+            child: TextFormField(
+              controller: ctrl,
+              keyboardType: TextInputType.number,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: (value) {
+                final days = int.tryParse(value?.trim() ?? '');
+                if (days == null || days < 1 || days > 3650) {
+                  return l10n.subscriptionDaysRangeError;
+                }
+                return null;
+              },
+              style: const TextStyle(color: AppColors.textPrimary),
+              decoration: const InputDecoration(
+                hintText: '30',
+                hintStyle: TextStyle(color: AppColors.textMuted),
+              ),
+            ),
           ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(l10n.cancel)),
+            ElevatedButton(
+              onPressed: () {
+                if (formKey.currentState?.validate() ?? false) {
+                  Navigator.pop(context, int.parse(ctrl.text.trim()));
+                }
+              },
+              child: Text(l10n.confirm),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, null),
-              child: Text(l10n.cancel)),
-          ElevatedButton(
-            onPressed: () =>
-                Navigator.pop(context, int.tryParse(ctrl.text) ?? 30),
-            child: Text(l10n.confirm),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      ctrl.dispose();
+    }
     if (result == null) return;
     await SupabaseService.adminExtend(driver['id'], result);
     _refresh();

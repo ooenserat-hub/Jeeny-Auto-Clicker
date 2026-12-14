@@ -21,9 +21,15 @@ class Env {
   static const String supabaseAnonKey =
       String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: '');
 
-  /// True only when both required values were supplied at build time.
-  /// When false, the app falls back to a preview mode that shows the
-  /// UI with mock data — useful for designing without a live backend.
-  static bool get hasSupabase =>
-      supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
+  /// True only when a URL and a real publishable/anon key were supplied.
+  /// When false, the app falls back to a preview mode with mock data.
+  static bool get hasSupabase {
+    final uri = Uri.tryParse(supabaseUrl.trim());
+    final key = supabaseAnonKey.trim();
+    return uri != null &&
+        uri.scheme == 'https' &&
+        uri.host.isNotEmpty &&
+        key.isNotEmpty &&
+        !key.startsWith('REPLACE_WITH_');
+  }
 }

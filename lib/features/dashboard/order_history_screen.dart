@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/services/supabase_service.dart';
@@ -70,8 +70,8 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
   }
 
   Widget _row(AppLocalizations l10n, Map<String, dynamic> r) {
-    final fare = r['fare_amount']?.toString() ?? '—';
-    final pickup = r['pickup_time_mins']?.toString() ?? '—';
+    final fare = r['fare_amount']?.toString() ?? 'â€”';
+    final pickup = r['pickup_time_mins']?.toString() ?? 'â€”';
     final ts = r['accepted_at'] as String?;
     final when =
         ts != null ? DateFormat('MMM d, HH:mm').format(DateTime.parse(ts).toLocal()) : '';

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -91,7 +91,7 @@ class ActivityLogCard extends StatelessWidget {
                       children: [
                         Text(
                           l10n.acceptedOrderPrefix(
-                              lastAcceptedOrder!['fare'] as String? ?? '—'),
+                              lastAcceptedOrder!['fare'] as String? ?? 'â€”'),
                           style: const TextStyle(
                               color: AppColors.primaryNeon,
                               fontWeight: FontWeight.bold,
@@ -100,7 +100,7 @@ class ActivityLogCard extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           l10n.pickupEtaLabel(
-                              lastAcceptedOrder!['time'] as String? ?? '—'),
+                              lastAcceptedOrder!['time'] as String? ?? 'â€”'),
                           style: const TextStyle(
                               color: AppColors.textSecondary, fontSize: 12),
                         ),

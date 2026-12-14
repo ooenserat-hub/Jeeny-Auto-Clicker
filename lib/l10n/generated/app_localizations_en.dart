@@ -41,6 +41,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Register your profile to set up auto-accept criteria';
 
   @override
+  String get registrationEmailConfirmationRequired =>
+      'Account created. Check your email and confirm your address before signing in.';
+
+  @override
   String get dontHaveAccount => 'Don\'t have an account? ';
 
   @override
@@ -364,6 +368,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get extendDays => 'Extend by days';
+
+  @override
+  String get subscriptionDaysRangeError =>
+      'Enter a whole number from 1 to 3650.';
 
   @override
   String get deactivate => 'Deactivate';

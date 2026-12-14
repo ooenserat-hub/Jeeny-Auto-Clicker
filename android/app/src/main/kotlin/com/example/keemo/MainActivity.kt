@@ -132,14 +132,18 @@ class MainActivity : FlutterActivity() {
 
                         result.success(true)
                     }
-                    "drainPendingOrders" -> {
-                        // Atomic read-and-clear so the Dashboard can push
-                        // pending accepted orders into Supabase's
-                        // accepted_orders_log without racing the service.
-                        val p = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                        val json = p.getString("pending_orders", "[]") ?: "[]"
-                        p.edit().remove("pending_orders").commit()
-                        result.success(json)
+                    "getPendingOrders" -> {
+                        result.success(JeenyAccessibilityService.getPendingOrders(this))
+                    }
+                    "acknowledgePendingOrder" -> {
+                        val orderId = call.argument<String>("id")
+                        if (orderId.isNullOrEmpty()) {
+                            result.error("INVALID_ARGUMENT", "Missing order id", null)
+                        } else {
+                            result.success(
+                                JeenyAccessibilityService.acknowledgePendingOrder(this, orderId)
+                            )
+                        }
                     }
                     "getLastAcceptedOrder" -> {
                         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

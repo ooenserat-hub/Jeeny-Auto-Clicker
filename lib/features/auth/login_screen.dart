@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/services/supabase_service.dart';
@@ -34,7 +34,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await SupabaseService.signIn(
         email: _emailController.text.trim(),
-        password: _passwordController.text.trim(),
+        password: _passwordController.text,
       );
 
       final decision = await SupabaseService.resolveAccess();
@@ -55,6 +55,12 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _routeFor(AccessDecision decision) {
+    if (decision == AccessDecision.notLoggedIn) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+      );
+      return;
+    }
     final route = MaterialPageRoute<Widget>(builder: (_) {
       switch (decision) {
         case AccessDecision.admin:
@@ -68,11 +74,19 @@ class _LoginScreenState extends State<LoginScreen> {
           return const InactiveSubScreen(
               reason: InactiveReason.subscriptionExpired);
         case AccessDecision.inactive:
-        case AccessDecision.notLoggedIn:
           return const InactiveSubScreen(reason: InactiveReason.inactive);
+        case AccessDecision.notLoggedIn:
+          return const LoginScreen();
       }
     });
     Navigator.of(context).pushReplacement(route);
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
   @override

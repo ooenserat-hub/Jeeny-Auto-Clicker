@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/app_colors.dart';
@@ -51,13 +51,13 @@ class _InactiveSubScreenState extends State<InactiveSubScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       // Coming back to the app is the most common time the driver's
-      // status has changed — check immediately.
+      // status has changed â€” check immediately.
       _silentCheckAndMaybeRoute();
     }
   }
 
   /// Same as _checkStatus but without the loading UI or the "still
-  /// inactive" snack bar — used by the auto-poll + lifecycle callbacks.
+  /// inactive" snack bar â€” used by the auto-poll + lifecycle callbacks.
   Future<void> _silentCheckAndMaybeRoute() async {
     if (!mounted) return;
     final active = await SupabaseService.isSubscriptionActive();

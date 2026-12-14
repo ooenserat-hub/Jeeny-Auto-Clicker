@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -281,7 +281,7 @@ class _LanguageChip extends StatelessWidget {
       valueListenable: LocalizationService.instance.locale,
       builder: (context, locale, _) {
         final label =
-            locale.languageCode == 'ar' ? 'العربية' : 'English';
+            locale.languageCode == 'ar' ? 'ط§ظ„ط¹ط±ط¨ظٹط©' : 'English';
         return Text(label,
             style: const TextStyle(
                 color: AppColors.primaryNeon,

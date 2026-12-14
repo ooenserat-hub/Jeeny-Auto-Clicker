@@ -12,6 +12,7 @@
     "createAccount": "إنشاء حساب",
     "createDriverAccount": "إنشاء حساب سائق",
     "registerSubtitle": "سجّل بياناتك لضبط معايير القبول التلقائي",
+    "registrationEmailConfirmationRequired": "تم إنشاء الحساب. تحقق من بريدك الإلكتروني وأكّد عنوانك قبل تسجيل الدخول.",
     "dontHaveAccount": "ليس لديك حساب؟ ",
 
     "fullName": "الاسم الكامل",
@@ -163,6 +164,7 @@
     "activateOneMonth": "تفعيل شهر",
     "extend": "تمديد",
     "extendDays": "تمديد بأيام",
+    "subscriptionDaysRangeError": "أدخل عددًا صحيحًا من 1 إلى 3650.",
     "deactivate": "إلغاء التفعيل",
     "resetDevice": "إعادة تعيين الجهاز",
     "confirm": "تأكيد",

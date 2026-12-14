@@ -12,6 +12,7 @@
     "createAccount": "Create Account",
     "createDriverAccount": "Create Driver Account",
     "registerSubtitle": "Register your profile to set up auto-accept criteria",
+    "registrationEmailConfirmationRequired": "Account created. Check your email and confirm your address before signing in.",
     "dontHaveAccount": "Don't have an account? ",
 
     "fullName": "Full Name",
@@ -163,6 +164,7 @@
     "activateOneMonth": "Activate 1 Month",
     "extend": "Extend",
     "extendDays": "Extend by days",
+    "subscriptionDaysRangeError": "Enter a whole number from 1 to 3650.",
     "deactivate": "Deactivate",
     "resetDevice": "Reset Device",
     "confirm": "Confirm",

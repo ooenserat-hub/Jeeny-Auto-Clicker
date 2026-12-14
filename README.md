@@ -111,7 +111,25 @@ flowchart TB
 | AuthN and AuthZ | Supabase Auth with Row Level Security and SECURITY DEFINER RPCs |
 | Persistence | Server side Postgres, client side SharedPreferences (Android native) |
 | Icons | `flutter_launcher_icons` with adaptive icon foreground and background |
-| Build | Flutter build APK with `--dart-define-from-file` for secrets |
+| Build | Flutter APK with `--dart-define-from-file` for Supabase configuration |
+
+## Configure Supabase and build a debug APK
+
+The checked-in `.env.example` is JSON, as required by Flutter's `--dart-define-from-file` option. Copy it to the ignored `.env` file if one does not already exist, then replace the placeholder with the project's **publishable/anon key** from Supabase Project Settings → API. Never use the `service_role` key in a client app.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --debug --dart-define-from-file=.env
+```
+
+The configured project URL is `https://yrjtowlaeadopqhwclwa.supabase.co`. Keep the actual key only in the local, ignored `.env` file. For an existing Supabase database, apply `supabase_app_compat_migration.sql` and then `supabase_security_hardening.sql` in the SQL Editor; review the migration output and verify the owner profile before testing admin access.
+
+### Visual Studio SQL80001 on PostgreSQL files
+
+`supabase_schema.sql` uses PostgreSQL/PL/pgSQL, not SQL Server T-SQL. If Visual Studio reports SQL80001 near `IF`, `public`, or `LANGUAGE plpgsql`, that is the SQL Server IntelliSense parser rejecting the PostgreSQL dialect; changing those statements would break the Supabase schema. To avoid the false diagnostic, close the `.sql` tab and open `supabase_schema.pgsql.txt` in Visual Studio's **Source Code (Text) Editor** (right-click the file → **Open With...**). Run the `.sql` scripts in the Supabase SQL Editor, not a SQL Server project.
 
 ## Download
 
@@ -149,9 +167,12 @@ The signed release APK is attached to the [latest GitHub Release](../../releases
 │   │   └── subscription/                   Inactive and trial expired screen
 │   └── l10n/                               ARB files (en, ar), generated bindings
 │
-├── supabase_schema.sql                     Full DDL: tables, RLS, triggers, RPCs
-├── supabase_debug.sql                      Ad hoc inspection queries
-├── supabase_seed_test_drivers.sql          Test fixture drivers
+├── supabase_schema.sql                     PostgreSQL DDL: tables, RLS, triggers, RPCs; run in Supabase SQL Editor
+├── supabase_schema.pgsql.txt               Same schema as plain text for Visual Studio's SQL Server editor
+├── supabase_app_compat_migration.sql        Idempotent upgrade for deployed app compatibility
+├── supabase_security_hardening.sql         Least-privilege grants and admin-role verification
+├── supabase_debug.sql                      Ad hoc inspection queries (run in Supabase)
+├── supabase_seed_test_drivers.sql          Test fixture drivers (run in Supabase)
 ├── INSTALL_EN.md, INSTALL_AR.md            Driver facing sideload guides
 ├── .env.example                            Credentials template
 └── pubspec.yaml
@@ -173,18 +194,18 @@ The signed release APK is attached to the [latest GitHub Release](../../releases
 9. Button match: case insensitive substring search for any of roughly 20 accept button labels (English and Arabic) OR any node whose `viewIdResourceName` contains keywords like `accept_button`, `btn_accept`, `accept_offer`.
 10. Click strategy: a priority ladder. First `ACTION_CLICK` on the found node if `isClickable`. Then walk up 10 ancestors looking for a clickable one. Then `ACTION_CLICK` on the node itself. Finally `dispatchGesture` with a 1 millisecond stroke at the clickable ancestor's center coordinates. Longer durations get interpreted as long press by some touch handlers.
 11. Debounce: 800ms between successful clicks so the service does not spam.
-12. Persistence: write to SharedPreferences for the Dashboard's Recent Activity card, and append to a pending queue that the Dashboard drains into Supabase's `accepted_orders_log` on its next 3 second refresh tick.
+12. Persistence: write to SharedPreferences for the Dashboard's Recent Activity card, and append to a pending queue. The Dashboard uploads each item idempotently to Supabase's `accepted_orders_log` on its next 3 second refresh tick and removes it locally only after a successful upload.
 
 </details>
 
 ## Security and privacy
 
 * No hard coded credentials. Supabase URL and anon key come from `--dart-define-from-file=.env`. The `.env` file is git ignored.
-* Row Level Security is enabled on every table. Drivers can only see their own row. Admins can see all. Anonymous callers get nothing.
-* All admin RPCs check `public.is_admin()` server side before doing anything. The client cannot spoof its way past.
+* Row Level Security is enabled on every table. Drivers can only see their own row. Profile self-updates are limited to name, phone, and language; role and subscription fields cannot be changed through the client. Admins can see all. Anonymous callers get nothing.
+* All admin RPCs check `public.is_admin()` server side before doing anything. Initial admin promotion is performed directly by a trusted database operator, not through an authenticated RPC.
 * Every `SECURITY DEFINER` function sets `search_path = public` to block search path hijacking attacks.
 * Device binding is one way: an account is locked to the `Settings.Secure.ANDROID_ID` of the phone it was created on. An admin can reset it via `reset_user_device_binding`.
-* Accessibility scope is narrow. The service only receives events from Jeeny's driver package (system level filter in the XML config). It cannot read your bank app, WhatsApp messages, or anything else.
+* Accessibility events are filtered to Jeeny's driver package and Chrome (the latter is retained for the HTML test mock). The service can therefore receive accessibility content from those packages; it does not receive events from unrelated apps such as banking apps or WhatsApp.
 * No telemetry, no analytics, no third party trackers. The only outbound network calls are to your own Supabase project and to WhatsApp or OEM settings pages via `Intent`.
 
 ## License

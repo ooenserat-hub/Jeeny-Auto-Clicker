@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../constants/app_colors.dart';
 import '../services/localization_service.dart';
@@ -17,7 +17,7 @@ class LanguageToggleButton extends StatelessWidget {
       valueListenable: LocalizationService.instance.locale,
       builder: (context, locale, _) {
         final isAr = locale.languageCode == 'ar';
-        final label = isAr ? 'EN' : 'ع';
+        final label = isAr ? 'EN' : 'ط¹';
         final tone = color ?? AppColors.textPrimary;
 
         return Padding(

@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
     delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ];
 
   /// A list of this localizations delegate's supported locales.
@@ -157,6 +154,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Register your profile to set up auto-accept criteria'**
   String get registerSubtitle;
+
+  /// No description provided for @registrationEmailConfirmationRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Account created. Check your email and confirm your address before signing in.'**
+  String get registrationEmailConfirmationRequired;
 
   /// No description provided for @dontHaveAccount.
   ///
@@ -733,6 +736,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Extend by days'**
   String get extendDays;
+
+  /// No description provided for @subscriptionDaysRangeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a whole number from 1 to 3650.'**
+  String get subscriptionDaysRangeError;
 
   /// No description provided for @deactivate.
   ///

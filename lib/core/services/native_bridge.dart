@@ -167,22 +167,30 @@ class NativeBridge {
     return null;
   }
 
-  /// Atomically read-and-clear the queue of accepted orders that were
-  /// clicked by the native service. The Dashboard uploads these into
-  /// Supabase so the drawer's Order History has a real history.
-  static Future<List<Map<String, dynamic>>> drainPendingOrders() async {
+  /// Reads pending accepted orders without removing them. Each entry is
+  /// acknowledged only after its Supabase insert succeeds.
+  static Future<List<Map<String, dynamic>>> getPendingOrders() async {
+    final res = await _channel.invokeMethod('getPendingOrders');
+    if (res is! String || res.isEmpty) return const [];
+    final decoded = jsonDecode(res);
+    if (decoded is! List) {
+      throw const FormatException('Pending orders response must be a list.');
+    }
+    return decoded
+        .whereType<Map>()
+        .map((entry) => Map<String, dynamic>.from(entry))
+        .toList();
+  }
+
+  static Future<bool> acknowledgePendingOrder(String orderId) async {
     try {
-      final res = await _channel.invokeMethod('drainPendingOrders');
-      if (res is String && res.isNotEmpty) {
-        final decoded = jsonDecode(res);
-        if (decoded is List) {
-          return decoded
-              .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
-              .toList();
-        }
-      }
-    } catch (_) {}
-    return const [];
+      final result = await _channel.invokeMethod(
+        'acknowledgePendingOrder',
+        {'id': orderId},
+      );
+      return result == true;
+    } catch (_) {
+      return false;
+    }
   }
 }

@@ -10,9 +10,10 @@
 --      someone hits the admin RPCs — the app's UI routing still works
 --      (it compares subscription_expires_at to NOW() directly), only
 --      the admin dashboard's counts and status chips look wrong.
---   2. Promote your account: run once, while signed in as yourself —
---        SELECT public.promote_self_to_admin_bootstrap();
---      (Locked to the first-ever admin; ignored on re-run.)
+--   2. The initial admin must be the verified owner account:
+--        ooenserat@gmail.com
+--      Confirm its role with supabase_security_hardening.sql. Never expose
+--      admin promotion as an authenticated RPC.
 --   3. In the app's admin Settings tab, set your real WhatsApp number.
 -- ====================================================================
 
@@ -84,11 +85,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS device_bindings_device_id_unique
 CREATE TABLE IF NOT EXISTS public.accepted_orders_log (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
+    client_order_id TEXT,
     fare_amount NUMERIC(10, 2),
     pickup_time_mins INT,
     raw_screen_text TEXT,
     accepted_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE public.accepted_orders_log
+    ADD COLUMN IF NOT EXISTS client_order_id TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS accepted_orders_log_client_order_unique
+    ON public.accepted_orders_log (user_id, client_order_id);
 
 -- ====================================================================
 -- 4. ADMIN SETTINGS (single-row runtime config)
@@ -144,6 +152,16 @@ DROP POLICY IF EXISTS "Admins can update all profiles"    ON public.profiles;
 CREATE POLICY "Users can view own profile"
     ON public.profiles FOR SELECT
     USING (auth.uid() = id);
+
+-- Restrict self-service updates to non-privileged profile fields. RLS alone
+-- cannot limit updated columns, so explicitly remove broad and column grants.
+REVOKE UPDATE ON public.profiles FROM PUBLIC, anon, authenticated;
+REVOKE UPDATE (id, email, full_name, phone_number, is_active,
+    subscription_expires_at, role, created_at, updated_at,
+    subscription_status, trial_started_at, preferred_language)
+    ON public.profiles FROM PUBLIC, anon, authenticated;
+GRANT UPDATE (full_name, phone_number, preferred_language)
+    ON public.profiles TO authenticated;
 
 CREATE POLICY "Users can update own profile info"
     ON public.profiles FOR UPDATE
@@ -368,6 +386,10 @@ BEGIN
         RAISE EXCEPTION 'NOT_AUTHORIZED';
     END IF;
 
+    IF extend_days < 1 OR extend_days > 3650 THEN
+        RAISE EXCEPTION 'INVALID_EXTENSION_DAYS';
+    END IF;
+
     SELECT subscription_expires_at INTO current_expiry
     FROM public.profiles WHERE id = target_user_id;
 
@@ -470,34 +492,14 @@ BEGIN
     RETURN affected;
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.expire_stale_subscriptions() TO authenticated;
+REVOKE ALL ON FUNCTION public.expire_stale_subscriptions()
+    FROM PUBLIC, anon, authenticated;
 
 -- --------------------------------------------------------------------
--- BOOTSTRAP HELPERS (run manually — not exposed via RLS/RPC to app)
+-- Remove the legacy client-callable admin bootstrap RPC. Initial admin
+-- promotion must be performed directly by a trusted database operator.
 -- --------------------------------------------------------------------
--- Promote a user to admin. Only callable if there are NO existing admins,
--- OR by an existing admin. Safe to expose to authenticated first-time users
--- who need to bootstrap themselves as the sole admin.
-CREATE OR REPLACE FUNCTION public.promote_self_to_admin_bootstrap()
-RETURNS BOOLEAN
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE existing_admin_count INT;
-BEGIN
-    SELECT COUNT(*) INTO existing_admin_count
-    FROM public.profiles WHERE role = 'admin';
-
-    IF existing_admin_count > 0 AND NOT public.is_admin() THEN
-        RAISE EXCEPTION 'ADMIN_ALREADY_EXISTS';
-    END IF;
-
-    UPDATE public.profiles SET role = 'admin' WHERE id = auth.uid();
-    RETURN TRUE;
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.promote_self_to_admin_bootstrap() TO authenticated;
+DROP FUNCTION IF EXISTS public.promote_self_to_admin_bootstrap();
 
 -- ====================================================================
 -- One-time backfill for rows that existed before the migration

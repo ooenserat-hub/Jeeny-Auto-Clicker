@@ -11,8 +11,8 @@ import '../utils/device_info_util.dart';
 /// (see `lib/core/config/env.dart` + `.env.example`). No values are
 /// hard-coded — safe to fork this repo.
 class SupabaseService {
-  static String get supabaseUrl => Env.supabaseUrl;
-  static String get supabaseAnonKey => Env.supabaseAnonKey;
+  static String get supabaseUrl => Env.supabaseUrl.trim();
+  static String get supabaseAnonKey => Env.supabaseAnonKey.trim();
 
   static bool get isConfigured => Env.hasSupabase;
 
@@ -58,7 +58,8 @@ class SupabaseService {
   ///    device rejections BEFORE creating the auth.users row.
   /// 2. Call `auth.signUp` with device metadata so the server-side trigger
   ///    creates the profile, starts the 48h trial, and binds the device.
-  static Future<void> signUp({
+  /// Returns true only when signup also created an authenticated session.
+  static Future<bool> signUp({
     required String email,
     required String password,
     required String fullName,
@@ -67,7 +68,7 @@ class SupabaseService {
   }) async {
     if (!isConfigured) {
       _mockIsLoggedIn = true;
-      return;
+      return true;
     }
 
     final device = await DeviceInfoUtil.getAndroidDeviceInfo();
@@ -90,7 +91,7 @@ class SupabaseService {
 
     // 2. Actual signup
     try {
-      await client.auth.signUp(
+      final response = await client.auth.signUp(
         email: email.trim(),
         password: password,
         data: {
@@ -101,6 +102,7 @@ class SupabaseService {
           'preferred_language': preferredLanguage,
         },
       );
+      return response.session != null;
     } on AuthException catch (e) {
       final msg = e.message.toLowerCase();
       if (msg.contains('device_already_registered') ||
@@ -232,6 +234,13 @@ class SupabaseService {
 
   static Future<AccessDecision> resolveAccess() async {
     final profile = await getDriverProfile();
+    return resolveAccessFromProfile(profile);
+  }
+
+  static AccessDecision resolveAccessFromProfile(
+    Map<String, dynamic>? profile, {
+    DateTime? now,
+  }) {
     if (profile == null) return AccessDecision.notLoggedIn;
 
     final role = profile['role'] as String? ?? 'driver';
@@ -240,10 +249,11 @@ class SupabaseService {
     final status = profile['subscription_status'] as String? ??
         (profile['is_active'] == true ? 'active' : 'inactive');
     final expiresAtStr = profile['subscription_expires_at'] as String?;
-    final expiresAt = expiresAtStr != null ? DateTime.parse(expiresAtStr) : null;
-    final now = DateTime.now();
+    final expiresAt =
+        expiresAtStr == null ? null : DateTime.tryParse(expiresAtStr);
+    final currentTime = now ?? DateTime.now();
 
-    final withinExpiry = expiresAt != null && now.isBefore(expiresAt);
+    final withinExpiry = expiresAt != null && currentTime.isBefore(expiresAt);
 
     switch (status) {
       case 'trial':
@@ -344,20 +354,28 @@ class SupabaseService {
   // --------------------------------------------------------------
 
   static Future<void> logAcceptedOrder({
+    required String clientOrderId,
     required double fareAmount,
     required int pickupMins,
     required String rawText,
   }) async {
     if (!isConfigured) return;
     final user = client.auth.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      throw StateError('Cannot log an accepted order without an authenticated user.');
+    }
 
-    await client.from('accepted_orders_log').insert({
-      'user_id': user.id,
-      'fare_amount': fareAmount,
-      'pickup_time_mins': pickupMins,
-      'raw_screen_text': rawText,
-    });
+    await client.from('accepted_orders_log').upsert(
+      {
+        'user_id': user.id,
+        'client_order_id': clientOrderId,
+        'fare_amount': fareAmount,
+        'pickup_time_mins': pickupMins,
+        'raw_screen_text': rawText,
+      },
+      onConflict: 'user_id,client_order_id',
+      ignoreDuplicates: true,
+    );
   }
 
   static Future<List<Map<String, dynamic>>> listMyOrders({int limit = 50}) async {
