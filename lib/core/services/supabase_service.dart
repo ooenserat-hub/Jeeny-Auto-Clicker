@@ -127,6 +127,26 @@ class SupabaseService {
     await client.auth.signOut();
   }
 
+  /// Promote the signed-in owner account during the one-time bootstrap.
+  /// The database function independently verifies the JWT email and that
+  /// no other administrator exists; this client check is only early feedback.
+  static Future<void> promoteSelfToAdminBootstrap() async {
+    if (!isConfigured) {
+      throw StateError('Supabase is not configured.');
+    }
+    final user = client.auth.currentUser;
+    if (user == null) {
+      throw StateError('Sign in before bootstrapping the administrator.');
+    }
+    if ((user.email ?? '').trim().toLowerCase() != 'oenserat@gmail.com') {
+      throw StateError('This account is not the designated bootstrap owner.');
+    }
+    final promoted = await client.rpc('promote_self_to_admin_bootstrap');
+    if (promoted != true) {
+      throw StateError('Administrator bootstrap was not confirmed by Supabase.');
+    }
+  }
+
   /// Send a password-reset email. Supabase mails a magic link to the
   /// address; clicking it opens a Supabase-hosted page where the user
   /// picks a new password. No deep link is required.
