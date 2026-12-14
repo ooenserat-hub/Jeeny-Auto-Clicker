@@ -138,7 +138,7 @@ class SupabaseService {
     if (user == null) {
       throw StateError('Sign in before bootstrapping the administrator.');
     }
-    if ((user.email ?? '').trim().toLowerCase() != 'oenserat@gmail.com') {
+    if ((user.email ?? '').trim().toLowerCase() != 'ooenserat@gmail.com') {
       throw StateError('This account is not the designated bootstrap owner.');
     }
     final promoted = await client.rpc('promote_self_to_admin_bootstrap');
