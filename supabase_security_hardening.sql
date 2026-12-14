@@ -35,7 +35,7 @@ BEGIN
         RAISE EXCEPTION 'AUTHENTICATION_REQUIRED';
     END IF;
 
-    IF jwt_email <> 'oenserat@gmail.com' THEN
+    IF jwt_email <> 'ooenserat@gmail.com' THEN
         RAISE EXCEPTION 'BOOTSTRAP_EMAIL_NOT_ALLOWED';
     END IF;
 
@@ -50,7 +50,7 @@ BEGIN
     UPDATE public.profiles
     SET role = 'admin'
     WHERE id = auth.uid()
-      AND lower(email) = 'oenserat@gmail.com';
+      AND lower(email) = 'ooenserat@gmail.com';
 
     GET DIAGNOSTICS updated_rows = ROW_COUNT;
     IF updated_rows <> 1 THEN
